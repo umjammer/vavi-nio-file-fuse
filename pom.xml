@@ -47,7 +47,7 @@
           <plugin>
             <groupId>org.codehaus.mojo</groupId>
             <artifactId>properties-maven-plugin</artifactId>
-            <version>1.2.1</version>
+            <version>1.5.0</version>
             <executions>
               <execution>
                 <phase>initialize</phase>
@@ -65,7 +65,7 @@
           <plugin>
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-surefire-plugin</artifactId>
-            <version>3.2.5</version>
+            <version>3.6.1</version>
             <configuration>
               <environmentVariables>
                 <FUSE_MOUNT_POINT>${fuse.mountPoint}</FUSE_MOUNT_POINT>
@@ -88,7 +88,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
-        <version>3.12.1</version>
+        <version>3.16.0</version>
         <configuration>
           <release>17</release>
         </configuration>
@@ -96,7 +96,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-jar-plugin</artifactId>
-        <version>3.3.0</version>
+        <version>3.5.1</version>
         <executions>
           <execution>
             <goals>
@@ -131,7 +131,7 @@
     <dependency> <!-- fuse javafs (jnr) -->
       <groupId>com.github.umjammer</groupId> <!-- co.paralleluniverse / com.github.umjammer -->
       <artifactId>javafs</artifactId>
-      <version>0.1.9v</version>
+      <version>0.1.10v</version>
     </dependency>
     <dependency> <!-- fuse jna -->
       <groupId>com.github.umjammer</groupId> <!--  net.fuse-jna / com.github.umjammer -->
@@ -147,13 +147,13 @@
     <dependency>
       <groupId>com.github.umjammer</groupId>
       <artifactId>vavi-commons</artifactId>
-      <version>1.1.24</version>
+      <version>1.1.25</version>
     </dependency>
 
     <dependency>
       <groupId>com.github.umjammer</groupId> <!-- com.github.fge / com.github.umjammer -->
       <artifactId>vavi-nio-file-base</artifactId>
-      <version>0.0.19</version>
+      <version>0.0.20</version>
       <exclusions>
         <exclusion>
           <groupId>org.eclipse.jetty</groupId>
@@ -164,7 +164,7 @@
 <dependency>
   <groupId>org.eclipse.jetty</groupId>
   <artifactId>jetty-http</artifactId>
-  <version>12.1.14</version>
+  <version>12.1.16</version>
 </dependency>
 
     <dependency>
@@ -193,6 +193,18 @@
       <artifactId>jimfs</artifactId>
       <version>1.3.2</version>
       <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>com.google.guava</groupId>
+          <artifactId>guava</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
+<dependency>
+  <groupId>com.google.guava</groupId>
+  <artifactId>guava</artifactId>
+  <version>33.8.0-jre</version>
+  <scope>test</scope>
+</dependency>
   </dependencies>
 </project>

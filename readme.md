@@ -5,6 +5,8 @@
 
 # vavi-nio-file-fuse
 
+<img alt="logo" src="src/test/resources/duke_fuse.png" width="160" />
+
 🌐 mount the world!
 
 integrated fuse filesystem mounter. you can mount any java jsr-203 file system using this.<br/>
@@ -60,5 +62,9 @@ this is an api and implementations are provided as SPI also.
    * https://stackoverflow.com/a/2335565
    * https://wiki.samba.org/index.php/Spotlight_with_Elasticsearch_Backend
    * https://gitlab.com/samba-team/samba/-/blob/master/source3/rpcclient/cmd_spotlight.c
- * fusejnr umount problem
+ * ~~fusejnr umount problem~~
  * libfuse3 ?
+
+---
+
+<sub>image designed by @umjammer, drawn by nano banana</sub>
