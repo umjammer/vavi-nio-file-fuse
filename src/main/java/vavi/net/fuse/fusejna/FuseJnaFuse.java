@@ -16,11 +16,10 @@ import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
 
-import vavi.net.fuse.Fuse;
-
-import co.paralleluniverse.fuse.TypeMode;
 import net.fusejna.FuseException;
 import net.fusejna.FuseFilesystem;
+import net.fusejna.types.TypeMode;
+import vavi.net.fuse.Fuse;
 
 import static java.lang.System.getLogger;
 
@@ -98,7 +97,7 @@ logger.log(Level.WARNING, "unmount: " + e);
 
     /** */
     static Set<PosixFilePermission> modeToPermissions(long mode) {
-        final EnumSet<PosixFilePermission> permissions = EnumSet.noneOf(PosixFilePermission.class);
+        EnumSet<PosixFilePermission> permissions = EnumSet.noneOf(PosixFilePermission.class);
         if ((mode & TypeMode.S_IRUSR) != 0)
             permissions.add(PosixFilePermission.OWNER_READ);
         if ((mode & TypeMode.S_IWUSR) != 0)

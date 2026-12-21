@@ -17,13 +17,13 @@ import java.nio.file.attribute.PosixFilePermission;
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-import co.paralleluniverse.fuse.TypeMode;
 import ru.serce.jnrfuse.FuseStubFS;
+import ru.serce.jnrfuse.struct.FileStat;
 import vavi.net.fuse.Fuse;
 
 import static java.lang.System.getLogger;
@@ -73,7 +73,7 @@ logger.log(Level.INFO, "use single thread");
             // so make mount blocking and make own non-daemon thread
             fuse.mount(this.mountPoint, true);
         });
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> { try { close(); } catch (IOException e) { e.printStackTrace(); }}));
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> { try { close(); } catch (IOException e) { e.printStackTrace(System.err); }}));
 
         // the blocking mount returns only when unmounted, so wait the mount point is mounted actually.
         // without this, operations right after this method go to the mount point directory itself,
@@ -144,15 +144,15 @@ logger.log(Level.INFO, "unmount done");
         long mode = 0;
         for (PosixFilePermission px : permissions) {
             switch (px) {
-            case OWNER_READ: mode |= TypeMode.S_IRUSR; break;
-            case OWNER_WRITE: mode |= TypeMode.S_IWUSR; break;
-            case OWNER_EXECUTE: mode |= TypeMode.S_IXUSR; break;
-            case GROUP_READ: mode |= TypeMode.S_IRGRP; break;
-            case GROUP_WRITE: mode |= TypeMode.S_IWGRP; break;
-            case GROUP_EXECUTE: mode |= TypeMode.S_IXGRP; break;
-            case OTHERS_READ: mode |= TypeMode.S_IROTH; break;
-            case OTHERS_WRITE: mode |= TypeMode.S_IWOTH; break;
-            case OTHERS_EXECUTE: mode |= TypeMode.S_IXOTH; break;
+            case OWNER_READ: mode |= FileStat.S_IRUSR; break;
+            case OWNER_WRITE: mode |= FileStat.S_IWUSR; break;
+            case OWNER_EXECUTE: mode |= FileStat.S_IXUSR; break;
+            case GROUP_READ: mode |= FileStat.S_IRGRP; break;
+            case GROUP_WRITE: mode |= FileStat.S_IWGRP; break;
+            case GROUP_EXECUTE: mode |= FileStat.S_IXGRP; break;
+            case OTHERS_READ: mode |= FileStat.S_IROTH; break;
+            case OTHERS_WRITE: mode |= FileStat.S_IWOTH; break;
+            case OTHERS_EXECUTE: mode |= FileStat.S_IXOTH; break;
             }
         }
         return mode;
@@ -161,23 +161,23 @@ logger.log(Level.INFO, "unmount done");
     /** */
     static Set<PosixFilePermission> modeToPermissions(long mode) {
         EnumSet<PosixFilePermission> permissions = EnumSet.noneOf(PosixFilePermission.class);
-        if ((mode & TypeMode.S_IRUSR) != 0)
+        if ((mode & FileStat.S_IRUSR) != 0)
             permissions.add(PosixFilePermission.OWNER_READ);
-        if ((mode & TypeMode.S_IWUSR) != 0)
+        if ((mode & FileStat.S_IWUSR) != 0)
             permissions.add(PosixFilePermission.OWNER_WRITE);
-        if ((mode & TypeMode.S_IXUSR) != 0)
+        if ((mode & FileStat.S_IXUSR) != 0)
             permissions.add(PosixFilePermission.OWNER_EXECUTE);
-        if ((mode & TypeMode.S_IRGRP) != 0)
+        if ((mode & FileStat.S_IRGRP) != 0)
             permissions.add(PosixFilePermission.GROUP_READ);
-        if ((mode & TypeMode.S_IWGRP) != 0)
+        if ((mode & FileStat.S_IWGRP) != 0)
             permissions.add(PosixFilePermission.GROUP_WRITE);
-        if ((mode & TypeMode.S_IXGRP) != 0)
+        if ((mode & FileStat.S_IXGRP) != 0)
             permissions.add(PosixFilePermission.GROUP_EXECUTE);
-        if ((mode & TypeMode.S_IROTH) != 0)
+        if ((mode & FileStat.S_IROTH) != 0)
             permissions.add(PosixFilePermission.OTHERS_READ);
-        if ((mode & TypeMode.S_IWOTH) != 0)
+        if ((mode & FileStat.S_IWOTH) != 0)
             permissions.add(PosixFilePermission.OTHERS_WRITE);
-        if ((mode & TypeMode.S_IXOTH) != 0)
+        if ((mode & FileStat.S_IXOTH) != 0)
             permissions.add(PosixFilePermission.OTHERS_EXECUTE);
         return permissions;
     }

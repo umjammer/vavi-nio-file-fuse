@@ -55,7 +55,7 @@ class JavaNioFileFS extends FuseFilesystemAdapterAssumeImplemented {
     private static final Logger logger = System.getLogger(JavaNioFileFS.class.getName());
 
     /** */
-    protected transient FileSystem fileSystem;
+    protected final transient FileSystem fileSystem;
 
     /** key for env, no need to specify value */
     static final String ENV_IGNORE_APPLE_DOUBLE = "noappledouble";
@@ -66,7 +66,7 @@ class JavaNioFileFS extends FuseFilesystemAdapterAssumeImplemented {
     /** <file handle, channel> */
     private final ConcurrentMap<Long, SeekableByteChannel> fileHandles = new ConcurrentHashMap<>();
 
-    protected boolean ignoreAppleDouble;
+    protected final boolean ignoreAppleDouble;
 
     /**
      * @param fileSystem a file system to wrap by fuse
@@ -78,7 +78,7 @@ logger.log(Level.DEBUG, "ENV_IGNORE_APPLE_DOUBLE: " + ignoreAppleDouble);
     }
 
     @Override
-    public int access(final String path, final int access) {
+    public int access(String path, int access) {
 logger.log(Level.TRACE, "access: " + path);
         try {
             // TODO access
@@ -96,7 +96,7 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     @Override
-    public int create(final String path, final ModeWrapper mode, final FileInfoWrapper info) {
+    public int create(String path, ModeWrapper mode, FileInfoWrapper info) {
 logger.log(Level.DEBUG, "create: " + path);
         try {
             Set<OpenOption> options = new HashSet<>();
@@ -115,7 +115,7 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     @Override
-    public int getattr(final String path, final StatWrapper stat) {
+    public int getattr(String path, StatWrapper stat) {
 logger.log(Level.TRACE, "getattr: " + path);
         try {
             BasicFileAttributes attributes =
@@ -163,14 +163,13 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     @Override
-    public int fgetattr(final String path, final StatWrapper stat, final FileInfoWrapper info)
-    {
+    public int fgetattr(String path, StatWrapper stat, FileInfoWrapper info) {
 logger.log(Level.DEBUG, "fgetattr: " + path);
         return getattr(path, stat);
     }
 
     @Override
-    public int mkdir(final String path, final ModeWrapper mode) {
+    public int mkdir(String path, ModeWrapper mode) {
 logger.log(Level.DEBUG, "mkdir: " + path);
         try {
             fileSystem.provider().createDirectory(fileSystem.getPath(path));
@@ -182,7 +181,7 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     @Override
-    public int open(final String path, final FileInfoWrapper info) {
+    public int open(String path, FileInfoWrapper info) {
 logger.log(Level.DEBUG, "open: " + path);
         try {
             Set<OpenOption> options = new HashSet<>();
@@ -200,10 +199,11 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     /** why not defined? */
+    @SuppressWarnings("OctalInteger")
     private static final int O_NONBLOCK = 04000;
 
     @Override
-    public int read(final String path, final ByteBuffer buffer, final long size, final long offset, final FileInfoWrapper info) {
+    public int read(String path, ByteBuffer buffer, long size, long offset, FileInfoWrapper info) {
 logger.log(Level.DEBUG, "read: " + path + ", " + offset + ", " + size + ", " + info.fh());
         try {
             if (fileHandles.containsKey(info.fh())) {
@@ -241,11 +241,10 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     @Override
-    public int readdir(final String path, final DirectoryFiller filler) {
+    public int readdir(String path, DirectoryFiller filler) {
 logger.log(Level.DEBUG, "readdir: " + path);
-        try {
-            fileSystem.provider().newDirectoryStream(fileSystem.getPath(path), p -> true)
-                .forEach(p -> {
+        try (var s = fileSystem.provider().newDirectoryStream(fileSystem.getPath(path), p -> true)) {
+                s.forEach(p -> {
                     try {
                         filler.add(Util.toFilenameString(p));
                     } catch (IOException e) {
@@ -260,7 +259,7 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     @Override
-    public int rename(final String path, final String newName) {
+    public int rename(String path, String newName) {
 logger.log(Level.DEBUG, "rename: " + path);
         try {
             fileSystem.provider().move(fileSystem.getPath(path), fileSystem.getPath(newName));
@@ -272,7 +271,7 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     @Override
-    public int rmdir(final String path) {
+    public int rmdir(String path) {
 logger.log(Level.DEBUG, "rmdir: " + path);
         try {
             fileSystem.provider().delete(fileSystem.getPath(path));
@@ -284,14 +283,14 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     @Override
-    public int truncate(final String path, final long offset) {
+    public int truncate(String path, long offset) {
 logger.log(Level.DEBUG, "truncate: " + path);
         // TODO
         return -ErrorCodes.ENOSYS();
     }
 
     @Override
-    public int unlink(final String path) {
+    public int unlink(String path) {
 logger.log(Level.DEBUG, "unlink: " + path);
         try {
             fileSystem.provider().delete(fileSystem.getPath(path));
@@ -303,11 +302,7 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     @Override
-    public int write(final String path,
-                     final ByteBuffer buf,
-                     final long size,
-                     final long offset,
-                     final FileInfoWrapper info) {
+    public int write(String path, ByteBuffer buf, long size, long offset, FileInfoWrapper info) {
 logger.log(Level.DEBUG, "write: " + path + ", " + offset + ", " + size + ", " + info.fh());
         try {
             if (fileHandles.containsKey(info.fh())) {
@@ -358,7 +353,7 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     @Override
-    public int statfs(final String path, final StatvfsWrapper stat) {
+    public int statfs(String path, StatvfsWrapper stat) {
 logger.log(Level.TRACE, "statfs: " + path);
         try {
             FileStore fileStore = fileSystem.getFileStores().iterator().next();
@@ -388,7 +383,7 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     @Override
-    public int release(final String path, final FileInfoWrapper info) {
+    public int release(String path, FileInfoWrapper info) {
 logger.log(Level.DEBUG, "release: " + path);
         try {
             if (fileHandles.containsKey(info.fh())) {

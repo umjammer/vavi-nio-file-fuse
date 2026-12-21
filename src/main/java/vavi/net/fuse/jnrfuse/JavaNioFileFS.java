@@ -58,7 +58,7 @@ class JavaNioFileFS extends FuseStubFS {
     private static final int BUFFER_SIZE = 0x10000;
 
     /** */
-    private transient FileSystem fileSystem;
+    private final transient FileSystem fileSystem;
 
     /** key for env, no need to specify value */
     static final String ENV_IGNORE_APPLE_DOUBLE = "noappledouble";
@@ -69,7 +69,7 @@ class JavaNioFileFS extends FuseStubFS {
     /** <file handle, channel> */
     private static final ConcurrentMap<Long, SeekableByteChannel> fileHandles = new ConcurrentHashMap<>();
 
-    protected boolean ignoreAppleDouble;
+    protected final boolean ignoreAppleDouble;
 
     /**
      * @param fileSystem a file system to wrap by fuse
@@ -168,8 +168,7 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     @Override
-    public int fgetattr(String path, FileStat stat, FuseFileInfo info)
-    {
+    public int fgetattr(String path, FileStat stat, FuseFileInfo info) {
 logger.log(Level.DEBUG, "fgetattr: " + path);
         return getattr(path, stat);
     }
@@ -241,9 +240,8 @@ logger.log(Level.ERROR, e.getMessage(), e);
     @Override
     public int readdir(String path, Pointer buf, FuseFillDir filler, @off_t long offset, FuseFileInfo info) {
 logger.log(Level.TRACE, "readdir: " + path);
-        try {
-            fileSystem.provider().newDirectoryStream(fileSystem.getPath(path), p -> true)
-                .forEach(p -> {
+        try (var s = fileSystem.provider().newDirectoryStream(fileSystem.getPath(path), p -> true)) {
+                s.forEach(p -> {
 logger.log(Level.TRACE, "p: " + p);
                     try {
                         filler.apply(buf, Util.toFilenameString(p), null, 0);

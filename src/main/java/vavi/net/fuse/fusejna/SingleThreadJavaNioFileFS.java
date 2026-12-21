@@ -30,10 +30,10 @@ import net.fusejna.types.TypeMode.ModeWrapper;
 class SingleThreadJavaNioFileFS extends JavaNioFileFS {
 
     /** */
-    private ExecutorService singleService = Executors.newSingleThreadExecutor();
+    private final ExecutorService singleService = Executors.newSingleThreadExecutor();
 
     /** */
-    private ExecutorService multiService = Executors.newCachedThreadPool();
+    private final ExecutorService multiService = Executors.newCachedThreadPool();
 
     /**
      * @param fileSystem
@@ -53,7 +53,7 @@ class SingleThreadJavaNioFileFS extends JavaNioFileFS {
     }
 
     @Override
-    public int getattr(final String path, final StatWrapper stat) {
+    public int getattr(String path, StatWrapper stat) {
         Future<Integer> f = multiService.submit(() -> super.getattr(path, stat));
         try {
             return f.get();
@@ -63,7 +63,7 @@ class SingleThreadJavaNioFileFS extends JavaNioFileFS {
     }
 
     @Override
-    public int create(final String path, final ModeWrapper mode, final FileInfoWrapper info) {
+    public int create(String path, ModeWrapper mode, FileInfoWrapper info) {
         Future<Integer> f = singleService.submit(() -> super.create(path, mode, info));
         try {
             return f.get();
@@ -73,7 +73,7 @@ class SingleThreadJavaNioFileFS extends JavaNioFileFS {
     }
 
     @Override
-    public int open(final String path, final FileInfoWrapper info) {
+    public int open(String path, FileInfoWrapper info) {
         Future<Integer> f = singleService.submit(() -> super.open(path, info));
         try {
             return f.get();
@@ -83,7 +83,7 @@ class SingleThreadJavaNioFileFS extends JavaNioFileFS {
     }
 
     @Override
-    public int read(final String path, final ByteBuffer buf, final long size, final long offset, final FileInfoWrapper info) {
+    public int read(String path, ByteBuffer buf, long size, long offset, FileInfoWrapper info) {
         Future<Integer> f = singleService.submit(() -> super.read(path, buf, size, offset, info));
         try {
             return f.get();
@@ -93,11 +93,7 @@ class SingleThreadJavaNioFileFS extends JavaNioFileFS {
     }
 
     @Override
-    public int write(final String path,
-                     final ByteBuffer buf,
-                     final long size,
-                     final long offset,
-                     final FileInfoWrapper info) {
+    public int write(String path, ByteBuffer buf, long size, long offset, FileInfoWrapper info) {
         Future<Integer> f = singleService.submit(() -> super.write(path, buf, size, offset, info));
         try {
             return f.get();
@@ -107,7 +103,7 @@ class SingleThreadJavaNioFileFS extends JavaNioFileFS {
     }
 
     @Override
-    public int release(final String path, final FileInfoWrapper info) {
+    public int release(String path, FileInfoWrapper info) {
         Future<Integer> f = singleService.submit(() -> super.release(path, info));
         try {
             return f.get();
@@ -127,7 +123,7 @@ class SingleThreadJavaNioFileFS extends JavaNioFileFS {
     }
 
     @Override
-    public int mkdir(final String path, final ModeWrapper mode) {
+    public int mkdir(String path, ModeWrapper mode) {
         Future<Integer> f = singleService.submit(() -> super.mkdir(path, mode));
         try {
             return f.get();
@@ -137,7 +133,7 @@ class SingleThreadJavaNioFileFS extends JavaNioFileFS {
     }
 
     @Override
-    public int rmdir(final String path) {
+    public int rmdir(String path) {
         Future<Integer> f = singleService.submit(() -> super.rmdir(path));
         try {
             return f.get();
@@ -147,7 +143,7 @@ class SingleThreadJavaNioFileFS extends JavaNioFileFS {
     }
 
     @Override
-    public int readdir(final String path, final DirectoryFiller filler) {
+    public int readdir(String path, DirectoryFiller filler) {
         Future<Integer> f = singleService.submit(() -> super.readdir(path, filler));
         try {
             return f.get();
@@ -157,7 +153,7 @@ class SingleThreadJavaNioFileFS extends JavaNioFileFS {
     }
 
     @Override
-    public int rename(final String path, final String newName) {
+    public int rename(String path, String newName) {
         Future<Integer> f = singleService.submit(() -> super.rename(path, newName));
         try {
             return f.get();
@@ -167,7 +163,7 @@ class SingleThreadJavaNioFileFS extends JavaNioFileFS {
     }
 
     @Override
-    public int truncate(final String path, final long offset) {
+    public int truncate(String path, long offset) {
         Future<Integer> f = singleService.submit(() -> super.truncate(path, offset));
         try {
             return f.get();
@@ -177,7 +173,7 @@ class SingleThreadJavaNioFileFS extends JavaNioFileFS {
     }
 
     @Override
-    public int unlink(final String path) {
+    public int unlink(String path) {
         Future<Integer> f = singleService.submit(() -> super.unlink(path));
         try {
             return f.get();
