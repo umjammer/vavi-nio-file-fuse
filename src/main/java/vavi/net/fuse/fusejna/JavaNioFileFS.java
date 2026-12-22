@@ -95,6 +95,12 @@ logger.log(Level.DEBUG, "ENV_NO_APPLE_DOUBLE: " + ignoreAppleDouble);
             options.add(ENV_NO_BROWSE);
         }
 logger.log(Level.DEBUG, "ENV_NO_BROWSE: " + FuseJnaFuse.isEnabled(ENV_NO_BROWSE, env));
+        if (fileSystem.isReadOnly()) {
+            // let the os reject writing
+            options.add("-o");
+            options.add("ro");
+        }
+logger.log(Level.DEBUG, "readOnly: " + fileSystem.isReadOnly());
     }
 
     @Override
@@ -134,6 +140,10 @@ logger.log(Level.DEBUG, "create: " + path);
             info.fh(fh);
 
             return 0;
+        } catch (UnsupportedOperationException e) {
+            // an exception thrown to the native side is treated as 0 (success)
+logger.log(Level.DEBUG, "create: " + path + ": " + e);
+            return -ErrorCodes.EROFS();
         } catch (IOException e) {
 logger.log(Level.ERROR, e.getMessage(), e);
             return -ErrorCodes.EIO();
@@ -168,7 +178,11 @@ logger.log(Level.TRACE, "getattr: " + path);
                 }
             }
             return 0;
-        } catch (AccessDeniedException | NoSuchFileException e) {
+        } catch (AccessDeniedException e) {
+            // exists or not is unknown, just refused (e.g. http status 403)
+logger.log(Level.DEBUG, e.getMessage());
+            return -ErrorCodes.EACCES();
+        } catch (NoSuchFileException e) {
             if (e.getMessage().startsWith("ignore apple double file:")) {
 logger.log(Level.DEBUG, e.getMessage());
                 return 0;
@@ -200,6 +214,10 @@ logger.log(Level.DEBUG, "mkdir: " + path);
         try {
             fileSystem.provider().createDirectory(fileSystem.getPath(path));
             return 0;
+        } catch (UnsupportedOperationException e) {
+            // an exception thrown to the native side is treated as 0 (success)
+logger.log(Level.DEBUG, "mkdir: " + path + ": " + e);
+            return -ErrorCodes.EROFS();
         } catch (IOException e) {
 logger.log(Level.ERROR, e.getMessage(), e);
             return -ErrorCodes.EIO();
@@ -290,6 +308,10 @@ logger.log(Level.DEBUG, "rename: " + path);
         try {
             fileSystem.provider().move(fileSystem.getPath(path), fileSystem.getPath(newName));
             return 0;
+        } catch (UnsupportedOperationException e) {
+            // an exception thrown to the native side is treated as 0 (success)
+logger.log(Level.DEBUG, "rename: " + path + ": " + e);
+            return -ErrorCodes.EROFS();
         } catch (IOException e) {
 logger.log(Level.ERROR, e.getMessage(), e);
             return -ErrorCodes.EIO();
@@ -302,6 +324,10 @@ logger.log(Level.DEBUG, "rmdir: " + path);
         try {
             fileSystem.provider().delete(fileSystem.getPath(path));
             return 0;
+        } catch (UnsupportedOperationException e) {
+            // an exception thrown to the native side is treated as 0 (success)
+logger.log(Level.DEBUG, "rmdir: " + path + ": " + e);
+            return -ErrorCodes.EROFS();
         } catch (IOException e) {
 logger.log(Level.ERROR, e.getMessage(), e);
             return -ErrorCodes.EIO();
@@ -321,6 +347,10 @@ logger.log(Level.DEBUG, "unlink: " + path);
         try {
             fileSystem.provider().delete(fileSystem.getPath(path));
             return 0;
+        } catch (UnsupportedOperationException e) {
+            // an exception thrown to the native side is treated as 0 (success)
+logger.log(Level.DEBUG, "unlink: " + path + ": " + e);
+            return -ErrorCodes.EROFS();
         } catch (IOException e) {
 logger.log(Level.ERROR, e.getMessage(), e);
             return -ErrorCodes.EIO();

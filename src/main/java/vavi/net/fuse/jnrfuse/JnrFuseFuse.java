@@ -71,7 +71,9 @@ logger.log(Level.INFO, "use single thread");
         Future<?> mounting = es.submit(() -> {
             // jnrfuse non-blocking thread is daemon
             // so make mount blocking and make own non-daemon thread
-            fuse.mount(this.mountPoint, true);
+            // when read only, let the os reject writing
+            String[] options = fs.isReadOnly() ? new String[] {"-o", "ro"} : new String[0];
+            fuse.mount(this.mountPoint, true, false, options);
         });
         Runtime.getRuntime().addShutdownHook(new Thread(() -> { try { close(); } catch (IOException e) { e.printStackTrace(System.err); }}));
 
