@@ -23,7 +23,9 @@ import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFileAttributes;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -58,7 +60,9 @@ class JavaNioFileFS extends FuseFilesystemAdapterAssumeImplemented {
     protected final transient FileSystem fileSystem;
 
     /** key for env, no need to specify value */
-    static final String ENV_IGNORE_APPLE_DOUBLE = "noappledouble";
+    static final String ENV_NO_APPLE_DOUBLE = "noappledouble";
+
+    static final String ENV_NO_BROWSE = "nobrowse";
 
     /** */
     private final AtomicLong fileHandle = new AtomicLong(0);
@@ -68,13 +72,29 @@ class JavaNioFileFS extends FuseFilesystemAdapterAssumeImplemented {
 
     protected final boolean ignoreAppleDouble;
 
+    private final List<String> options = new ArrayList<>();
+
+    @Override
+    public String[] getOptions() {
+        return options.toArray(String[]::new);
+    }
+
     /**
      * @param fileSystem a file system to wrap by fuse
      */
     public JavaNioFileFS(FileSystem fileSystem, Map<String, Object> env) {
         this.fileSystem = fileSystem;
-        ignoreAppleDouble = FuseJnaFuse.isEnabled(ENV_IGNORE_APPLE_DOUBLE, env);
-logger.log(Level.DEBUG, "ENV_IGNORE_APPLE_DOUBLE: " + ignoreAppleDouble);
+        ignoreAppleDouble = FuseJnaFuse.isEnabled(ENV_NO_APPLE_DOUBLE, env);
+        if (ignoreAppleDouble) {
+            options.add("-o");
+            options.add(ENV_NO_APPLE_DOUBLE);
+        }
+logger.log(Level.DEBUG, "ENV_NO_APPLE_DOUBLE: " + ignoreAppleDouble);
+        if (FuseJnaFuse.isEnabled(ENV_NO_BROWSE, env)) {
+            options.add("-o");
+            options.add(ENV_NO_BROWSE);
+        }
+logger.log(Level.DEBUG, "ENV_NO_BROWSE: " + FuseJnaFuse.isEnabled(ENV_NO_BROWSE, env));
     }
 
     @Override
@@ -87,7 +107,13 @@ logger.log(Level.TRACE, "access: " + path);
         } catch (NoSuchFileException e) {
             return -ErrorCodes.ENOENT();
         } catch (AccessDeniedException e) {
-logger.log(Level.INFO, e);
+            if (ignoreAppleDouble) {
+                if (Util.isAppleDouble(path)) {
+logger.log(Level.TRACE, e.getMessage());
+                } else {
+logger.log(Level.ERROR, e.getMessage(), e);
+                }
+            }
             return -ErrorCodes.EACCES();
         } catch (IOException e) {
 logger.log(Level.ERROR, e.getMessage(), e);
@@ -142,7 +168,7 @@ logger.log(Level.TRACE, "getattr: " + path);
                 }
             }
             return 0;
-        } catch (NoSuchFileException e) {
+        } catch (AccessDeniedException | NoSuchFileException e) {
             if (e.getMessage().startsWith("ignore apple double file:")) {
 logger.log(Level.DEBUG, e.getMessage());
                 return 0;
