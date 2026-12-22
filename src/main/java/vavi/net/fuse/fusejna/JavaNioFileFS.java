@@ -23,7 +23,9 @@ import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFileAttributes;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -55,10 +57,12 @@ class JavaNioFileFS extends FuseFilesystemAdapterAssumeImplemented {
     private static final Logger logger = System.getLogger(JavaNioFileFS.class.getName());
 
     /** */
-    protected transient FileSystem fileSystem;
+    protected final transient FileSystem fileSystem;
 
     /** key for env, no need to specify value */
-    static final String ENV_IGNORE_APPLE_DOUBLE = "noappledouble";
+    static final String ENV_NO_APPLE_DOUBLE = "noappledouble";
+
+    static final String ENV_NO_BROWSE = "nobrowse";
 
     /** */
     private final AtomicLong fileHandle = new AtomicLong(0);
@@ -66,19 +70,41 @@ class JavaNioFileFS extends FuseFilesystemAdapterAssumeImplemented {
     /** <file handle, channel> */
     private final ConcurrentMap<Long, SeekableByteChannel> fileHandles = new ConcurrentHashMap<>();
 
-    protected boolean ignoreAppleDouble;
+    protected final boolean ignoreAppleDouble;
+
+    private final List<String> options = new ArrayList<>();
+
+    @Override
+    public String[] getOptions() {
+        return options.toArray(String[]::new);
+    }
 
     /**
      * @param fileSystem a file system to wrap by fuse
      */
     public JavaNioFileFS(FileSystem fileSystem, Map<String, Object> env) {
         this.fileSystem = fileSystem;
-        ignoreAppleDouble = FuseJnaFuse.isEnabled(ENV_IGNORE_APPLE_DOUBLE, env);
-logger.log(Level.DEBUG, "ENV_IGNORE_APPLE_DOUBLE: " + ignoreAppleDouble);
+        ignoreAppleDouble = FuseJnaFuse.isEnabled(ENV_NO_APPLE_DOUBLE, env);
+        if (ignoreAppleDouble) {
+            options.add("-o");
+            options.add(ENV_NO_APPLE_DOUBLE);
+        }
+logger.log(Level.DEBUG, "ENV_NO_APPLE_DOUBLE: " + ignoreAppleDouble);
+        if (FuseJnaFuse.isEnabled(ENV_NO_BROWSE, env)) {
+            options.add("-o");
+            options.add(ENV_NO_BROWSE);
+        }
+logger.log(Level.DEBUG, "ENV_NO_BROWSE: " + FuseJnaFuse.isEnabled(ENV_NO_BROWSE, env));
+        if (fileSystem.isReadOnly()) {
+            // let the os reject writing
+            options.add("-o");
+            options.add("ro");
+        }
+logger.log(Level.DEBUG, "readOnly: " + fileSystem.isReadOnly());
     }
 
     @Override
-    public int access(final String path, final int access) {
+    public int access(String path, int access) {
 logger.log(Level.TRACE, "access: " + path);
         try {
             // TODO access
@@ -87,7 +113,13 @@ logger.log(Level.TRACE, "access: " + path);
         } catch (NoSuchFileException e) {
             return -ErrorCodes.ENOENT();
         } catch (AccessDeniedException e) {
-logger.log(Level.INFO, e);
+            if (ignoreAppleDouble) {
+                if (Util.isAppleDouble(path)) {
+logger.log(Level.TRACE, e.getMessage());
+                } else {
+logger.log(Level.ERROR, e.getMessage(), e);
+                }
+            }
             return -ErrorCodes.EACCES();
         } catch (IOException e) {
 logger.log(Level.ERROR, e.getMessage(), e);
@@ -96,7 +128,7 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     @Override
-    public int create(final String path, final ModeWrapper mode, final FileInfoWrapper info) {
+    public int create(String path, ModeWrapper mode, FileInfoWrapper info) {
 logger.log(Level.DEBUG, "create: " + path);
         try {
             Set<OpenOption> options = new HashSet<>();
@@ -108,6 +140,10 @@ logger.log(Level.DEBUG, "create: " + path);
             info.fh(fh);
 
             return 0;
+        } catch (UnsupportedOperationException e) {
+            // an exception thrown to the native side is treated as 0 (success)
+logger.log(Level.DEBUG, "create: " + path + ": " + e);
+            return -ErrorCodes.EROFS();
         } catch (IOException e) {
 logger.log(Level.ERROR, e.getMessage(), e);
             return -ErrorCodes.EIO();
@@ -115,7 +151,7 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     @Override
-    public int getattr(final String path, final StatWrapper stat) {
+    public int getattr(String path, StatWrapper stat) {
 logger.log(Level.TRACE, "getattr: " + path);
         try {
             BasicFileAttributes attributes =
@@ -142,6 +178,10 @@ logger.log(Level.TRACE, "getattr: " + path);
                 }
             }
             return 0;
+        } catch (AccessDeniedException e) {
+            // exists or not is unknown, just refused (e.g. http status 403)
+logger.log(Level.DEBUG, e.getMessage());
+            return -ErrorCodes.EACCES();
         } catch (NoSuchFileException e) {
             if (e.getMessage().startsWith("ignore apple double file:")) {
 logger.log(Level.DEBUG, e.getMessage());
@@ -163,18 +203,21 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     @Override
-    public int fgetattr(final String path, final StatWrapper stat, final FileInfoWrapper info)
-    {
+    public int fgetattr(String path, StatWrapper stat, FileInfoWrapper info) {
 logger.log(Level.DEBUG, "fgetattr: " + path);
         return getattr(path, stat);
     }
 
     @Override
-    public int mkdir(final String path, final ModeWrapper mode) {
+    public int mkdir(String path, ModeWrapper mode) {
 logger.log(Level.DEBUG, "mkdir: " + path);
         try {
             fileSystem.provider().createDirectory(fileSystem.getPath(path));
             return 0;
+        } catch (UnsupportedOperationException e) {
+            // an exception thrown to the native side is treated as 0 (success)
+logger.log(Level.DEBUG, "mkdir: " + path + ": " + e);
+            return -ErrorCodes.EROFS();
         } catch (IOException e) {
 logger.log(Level.ERROR, e.getMessage(), e);
             return -ErrorCodes.EIO();
@@ -182,7 +225,7 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     @Override
-    public int open(final String path, final FileInfoWrapper info) {
+    public int open(String path, FileInfoWrapper info) {
 logger.log(Level.DEBUG, "open: " + path);
         try {
             Set<OpenOption> options = new HashSet<>();
@@ -200,10 +243,11 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     /** why not defined? */
+    @SuppressWarnings("OctalInteger")
     private static final int O_NONBLOCK = 04000;
 
     @Override
-    public int read(final String path, final ByteBuffer buffer, final long size, final long offset, final FileInfoWrapper info) {
+    public int read(String path, ByteBuffer buffer, long size, long offset, FileInfoWrapper info) {
 logger.log(Level.DEBUG, "read: " + path + ", " + offset + ", " + size + ", " + info.fh());
         try {
             if (fileHandles.containsKey(info.fh())) {
@@ -241,11 +285,10 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     @Override
-    public int readdir(final String path, final DirectoryFiller filler) {
+    public int readdir(String path, DirectoryFiller filler) {
 logger.log(Level.DEBUG, "readdir: " + path);
-        try {
-            fileSystem.provider().newDirectoryStream(fileSystem.getPath(path), p -> true)
-                .forEach(p -> {
+        try (var s = fileSystem.provider().newDirectoryStream(fileSystem.getPath(path), p -> true)) {
+                s.forEach(p -> {
                     try {
                         filler.add(Util.toFilenameString(p));
                     } catch (IOException e) {
@@ -260,11 +303,15 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     @Override
-    public int rename(final String path, final String newName) {
+    public int rename(String path, String newName) {
 logger.log(Level.DEBUG, "rename: " + path);
         try {
             fileSystem.provider().move(fileSystem.getPath(path), fileSystem.getPath(newName));
             return 0;
+        } catch (UnsupportedOperationException e) {
+            // an exception thrown to the native side is treated as 0 (success)
+logger.log(Level.DEBUG, "rename: " + path + ": " + e);
+            return -ErrorCodes.EROFS();
         } catch (IOException e) {
 logger.log(Level.ERROR, e.getMessage(), e);
             return -ErrorCodes.EIO();
@@ -272,11 +319,15 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     @Override
-    public int rmdir(final String path) {
+    public int rmdir(String path) {
 logger.log(Level.DEBUG, "rmdir: " + path);
         try {
             fileSystem.provider().delete(fileSystem.getPath(path));
             return 0;
+        } catch (UnsupportedOperationException e) {
+            // an exception thrown to the native side is treated as 0 (success)
+logger.log(Level.DEBUG, "rmdir: " + path + ": " + e);
+            return -ErrorCodes.EROFS();
         } catch (IOException e) {
 logger.log(Level.ERROR, e.getMessage(), e);
             return -ErrorCodes.EIO();
@@ -284,18 +335,22 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     @Override
-    public int truncate(final String path, final long offset) {
+    public int truncate(String path, long offset) {
 logger.log(Level.DEBUG, "truncate: " + path);
         // TODO
         return -ErrorCodes.ENOSYS();
     }
 
     @Override
-    public int unlink(final String path) {
+    public int unlink(String path) {
 logger.log(Level.DEBUG, "unlink: " + path);
         try {
             fileSystem.provider().delete(fileSystem.getPath(path));
             return 0;
+        } catch (UnsupportedOperationException e) {
+            // an exception thrown to the native side is treated as 0 (success)
+logger.log(Level.DEBUG, "unlink: " + path + ": " + e);
+            return -ErrorCodes.EROFS();
         } catch (IOException e) {
 logger.log(Level.ERROR, e.getMessage(), e);
             return -ErrorCodes.EIO();
@@ -303,11 +358,7 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     @Override
-    public int write(final String path,
-                     final ByteBuffer buf,
-                     final long size,
-                     final long offset,
-                     final FileInfoWrapper info) {
+    public int write(String path, ByteBuffer buf, long size, long offset, FileInfoWrapper info) {
 logger.log(Level.DEBUG, "write: " + path + ", " + offset + ", " + size + ", " + info.fh());
         try {
             if (fileHandles.containsKey(info.fh())) {
@@ -358,7 +409,7 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     @Override
-    public int statfs(final String path, final StatvfsWrapper stat) {
+    public int statfs(String path, StatvfsWrapper stat) {
 logger.log(Level.TRACE, "statfs: " + path);
         try {
             FileStore fileStore = fileSystem.getFileStores().iterator().next();
@@ -388,7 +439,7 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     @Override
-    public int release(final String path, final FileInfoWrapper info) {
+    public int release(String path, FileInfoWrapper info) {
 logger.log(Level.DEBUG, "release: " + path);
         try {
             if (fileHandles.containsKey(info.fh())) {

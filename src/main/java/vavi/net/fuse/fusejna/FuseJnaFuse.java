@@ -16,11 +16,10 @@ import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
 
-import vavi.net.fuse.Fuse;
-
-import co.paralleluniverse.fuse.TypeMode;
 import net.fusejna.FuseException;
 import net.fusejna.FuseFilesystem;
+import net.fusejna.types.TypeMode;
+import vavi.net.fuse.Fuse;
 
 import static java.lang.System.getLogger;
 
@@ -36,7 +35,7 @@ public class FuseJnaFuse implements Fuse {
     private static final Logger logger = getLogger(FuseJnaFuse.class.getName());
 
     /** key for env, no need to specify value */
-    public static final String ENV_IGNORE_APPLE_DOUBLE = JavaNioFileFS.ENV_IGNORE_APPLE_DOUBLE;
+    public static final String ENV_IGNORE_APPLE_DOUBLE = JavaNioFileFS.ENV_NO_APPLE_DOUBLE;
 
     /** TODO utility delegate */
     static boolean isEnabled(String key, Map<String, Object> map) {
@@ -98,7 +97,7 @@ logger.log(Level.WARNING, "unmount: " + e);
 
     /** */
     static Set<PosixFilePermission> modeToPermissions(long mode) {
-        final EnumSet<PosixFilePermission> permissions = EnumSet.noneOf(PosixFilePermission.class);
+        EnumSet<PosixFilePermission> permissions = EnumSet.noneOf(PosixFilePermission.class);
         if ((mode & TypeMode.S_IRUSR) != 0)
             permissions.add(PosixFilePermission.OWNER_READ);
         if ((mode & TypeMode.S_IWUSR) != 0)

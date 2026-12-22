@@ -6,7 +6,7 @@
 
   <groupId>vavi</groupId>
   <artifactId>vavi-nio-file-fuse</artifactId>
-  <version>0.0.19</version>
+  <version>0.0.20</version>
 
   <name>vavi-nio-file-fuse</name>
   <url>https://github.com/umjammer/vavi-nio-file-fuse</url>
@@ -22,19 +22,6 @@
   </properties>
 
   <profiles>
-    <profile>
-      <id>mac arm64</id>
-      <activation>
-        <os>
-          <family>mac</family>
-          <arch>aarch64</arch>
-        </os>
-      </activation>
-      <properties>
-        <native.library.path>/opt/homebrew/lib</native.library.path>
-      </properties>
-    </profile>
-
     <profile>
       <id>local</id>
       <activation>
@@ -65,7 +52,7 @@
           <plugin>
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-surefire-plugin</artifactId>
-            <version>3.6.1</version>
+            <version>3.7.0</version>
             <configuration>
               <environmentVariables>
                 <FUSE_MOUNT_POINT>${fuse.mountPoint}</FUSE_MOUNT_POINT>
@@ -136,7 +123,7 @@
     <dependency> <!-- fuse jna -->
       <groupId>com.github.umjammer</groupId> <!--  net.fuse-jna / com.github.umjammer -->
       <artifactId>fuse-jna</artifactId>
-      <version>1.0.5v</version>
+      <version>1.0.6v</version>
     </dependency>
     <dependency> <!-- fuse jnr -->
       <groupId>com.github.serceman</groupId>
@@ -145,15 +132,15 @@
     </dependency>
 
     <dependency>
-      <groupId>com.github.umjammer</groupId>
+      <groupId>com.github.umjammer</groupId> <!-- vavi / com.github.umjammer -->
       <artifactId>vavi-commons</artifactId>
-      <version>1.1.25</version>
+      <version>1.1.26</version>
     </dependency>
 
     <dependency>
       <groupId>com.github.umjammer</groupId> <!-- com.github.fge / com.github.umjammer -->
       <artifactId>vavi-nio-file-base</artifactId>
-      <version>0.0.20</version>
+      <version>0.0.21</version>
       <exclusions>
         <exclusion>
           <groupId>org.eclipse.jetty</groupId>

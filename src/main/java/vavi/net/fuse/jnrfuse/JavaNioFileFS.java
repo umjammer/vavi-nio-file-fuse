@@ -11,6 +11,7 @@ import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.nio.ByteBuffer;
 import java.nio.channels.SeekableByteChannel;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.FileStore;
 import java.nio.file.FileSystem;
 import java.nio.file.LinkOption;
@@ -58,7 +59,7 @@ class JavaNioFileFS extends FuseStubFS {
     private static final int BUFFER_SIZE = 0x10000;
 
     /** */
-    private transient FileSystem fileSystem;
+    private final transient FileSystem fileSystem;
 
     /** key for env, no need to specify value */
     static final String ENV_IGNORE_APPLE_DOUBLE = "noappledouble";
@@ -69,7 +70,7 @@ class JavaNioFileFS extends FuseStubFS {
     /** <file handle, channel> */
     private static final ConcurrentMap<Long, SeekableByteChannel> fileHandles = new ConcurrentHashMap<>();
 
-    protected boolean ignoreAppleDouble;
+    protected final boolean ignoreAppleDouble;
 
     /**
      * @param fileSystem a file system to wrap by fuse
@@ -109,6 +110,10 @@ logger.log(Level.DEBUG, "create: " + path);
             info.fh.set(fh);
 
             return 0;
+        } catch (UnsupportedOperationException e) {
+            // an exception thrown to the native side is treated as 0 (success)
+logger.log(Level.DEBUG, "create: " + path + ": " + e);
+            return -ErrorCodes.EROFS();
         } catch (IOException e) {
 logger.log(Level.ERROR, e.getMessage(), e);
             return -ErrorCodes.EIO();
@@ -147,6 +152,10 @@ logger.log(Level.TRACE, "getattr: " + path);
                 }
             }
             return 0;
+        } catch (AccessDeniedException e) {
+            // exists or not is unknown, just refused (e.g. http status 403)
+logger.log(Level.DEBUG, e.getMessage());
+            return -ErrorCodes.EACCES();
         } catch (NoSuchFileException e) {
             if (e.getMessage().startsWith("ignore apple double file:")) {
 logger.log(Level.TRACE, e.getMessage());
@@ -168,8 +177,7 @@ logger.log(Level.ERROR, e.getMessage(), e);
     }
 
     @Override
-    public int fgetattr(String path, FileStat stat, FuseFileInfo info)
-    {
+    public int fgetattr(String path, FileStat stat, FuseFileInfo info) {
 logger.log(Level.DEBUG, "fgetattr: " + path);
         return getattr(path, stat);
     }
@@ -180,6 +188,10 @@ logger.log(Level.DEBUG, "mkdir: " + path);
         try {
             fileSystem.provider().createDirectory(fileSystem.getPath(path));
             return 0;
+        } catch (UnsupportedOperationException e) {
+            // an exception thrown to the native side is treated as 0 (success)
+logger.log(Level.DEBUG, "mkdir: " + path + ": " + e);
+            return -ErrorCodes.EROFS();
         } catch (IOException e) {
 logger.log(Level.ERROR, e.getMessage(), e);
             return -ErrorCodes.EIO();
@@ -241,9 +253,8 @@ logger.log(Level.ERROR, e.getMessage(), e);
     @Override
     public int readdir(String path, Pointer buf, FuseFillDir filler, @off_t long offset, FuseFileInfo info) {
 logger.log(Level.TRACE, "readdir: " + path);
-        try {
-            fileSystem.provider().newDirectoryStream(fileSystem.getPath(path), p -> true)
-                .forEach(p -> {
+        try (var s = fileSystem.provider().newDirectoryStream(fileSystem.getPath(path), p -> true)) {
+                s.forEach(p -> {
 logger.log(Level.TRACE, "p: " + p);
                     try {
                         filler.apply(buf, Util.toFilenameString(p), null, 0);
@@ -264,6 +275,10 @@ logger.log(Level.DEBUG, "rename: " + path);
         try {
             fileSystem.provider().move(fileSystem.getPath(path), fileSystem.getPath(newName));
             return 0;
+        } catch (UnsupportedOperationException e) {
+            // an exception thrown to the native side is treated as 0 (success)
+logger.log(Level.DEBUG, "rename: " + path + ": " + e);
+            return -ErrorCodes.EROFS();
         } catch (IOException e) {
 logger.log(Level.ERROR, e.getMessage(), e);
             return -ErrorCodes.EIO();
@@ -276,6 +291,10 @@ logger.log(Level.DEBUG, "rmdir: " + path);
         try {
             fileSystem.provider().delete(fileSystem.getPath(path));
             return 0;
+        } catch (UnsupportedOperationException e) {
+            // an exception thrown to the native side is treated as 0 (success)
+logger.log(Level.DEBUG, "rmdir: " + path + ": " + e);
+            return -ErrorCodes.EROFS();
         } catch (IOException e) {
 logger.log(Level.ERROR, e.getMessage(), e);
             return -ErrorCodes.EIO();
@@ -295,6 +314,10 @@ logger.log(Level.DEBUG, "unlink: " + path);
         try {
             fileSystem.provider().delete(fileSystem.getPath(path));
             return 0;
+        } catch (UnsupportedOperationException e) {
+            // an exception thrown to the native side is treated as 0 (success)
+logger.log(Level.DEBUG, "unlink: " + path + ": " + e);
+            return -ErrorCodes.EROFS();
         } catch (IOException e) {
 logger.log(Level.ERROR, e.getMessage(), e);
             return -ErrorCodes.EIO();
